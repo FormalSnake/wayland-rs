@@ -1138,10 +1138,16 @@ impl<D: 'static> ErasedState for State<D> {
                             unsafe { free_arrays(message_desc.signature, &argument_list) };
                             return Err(InvalidId);
                         }
+                        // A client libwayland is destroying has no id left while its
+                        // resources are still alive: the event has nowhere to go.
+                        let (Ok(sender), Ok(owner)) =
+                            (self.get_client(id.clone()), self.get_client(o.id.clone()))
+                        else {
+                            unsafe { free_arrays(message_desc.signature, &argument_list) };
+                            return Err(InvalidId);
+                        };
                         // check that the object belongs to the right client
-                        if self.get_client(id.clone()).unwrap().id.ptr
-                            != self.get_client(o.id.clone()).unwrap().id.ptr
-                        {
+                        if sender.id.ptr != owner.id.ptr {
                             panic!("Attempting to send an event with objects from wrong client.");
                         }
                         if !same_interface(next_interface, o.id.interface) {
@@ -1164,10 +1170,16 @@ impl<D: 'static> ErasedState for State<D> {
                             unsafe { free_arrays(message_desc.signature, &argument_list) };
                             return Err(InvalidId);
                         }
+                        // A client libwayland is destroying has no id left while its
+                        // resources are still alive: the event has nowhere to go.
+                        let (Ok(sender), Ok(owner)) =
+                            (self.get_client(id.clone()), self.get_client(o.id.clone()))
+                        else {
+                            unsafe { free_arrays(message_desc.signature, &argument_list) };
+                            return Err(InvalidId);
+                        };
                         // check that the object belongs to the right client
-                        if self.get_client(id.clone()).unwrap().id.ptr
-                            != self.get_client(o.id.clone()).unwrap().id.ptr
-                        {
+                        if sender.id.ptr != owner.id.ptr {
                             panic!("Attempting to send an event with objects from wrong client.");
                         }
                         let child_interface = match message_desc.child_interface {
@@ -1223,7 +1235,10 @@ impl<D: 'static> ErasedState for State<D> {
         // Safety: at this point we already checked that the pointer is valid
         let client =
             unsafe { ffi_dispatch!(wayland_server_handle(), wl_resource_get_client, id.ptr) };
-        let client_id = unsafe { client_id_from_ptr(client) }.unwrap();
+        // Nothing to post to a client libwayland is already destroying.
+        let Some(client_id) = (unsafe { client_id_from_ptr(client) }) else {
+            return;
+        };
         // mark the client as dead
         client_id.alive.store(false, Ordering::Release);
 

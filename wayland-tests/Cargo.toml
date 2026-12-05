@@ -85,3 +85,6 @@ name = "display_ptr"
 
 [[test]]
 name = "destroyed_object"
+
+[[test]]
+name = "server_teardown_event"
