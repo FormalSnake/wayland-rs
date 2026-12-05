@@ -88,3 +88,6 @@ name = "destroyed_object"
 
 [[test]]
 name = "server_teardown_event"
+
+[[test]]
+name = "server_handler_panic"
